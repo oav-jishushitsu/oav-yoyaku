@@ -170,6 +170,9 @@
       border-radius: 50%; animation: spin 0.9s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 640px) {
+      .pc-only-info { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -624,7 +627,7 @@
             const activeRes = getReservationsForDate(dateStr);
             const cap = Number(sch['定員数'] || 14);
             const isFull = cap > 0 && activeRes.length >= cap;
-            cell.innerHTML += `<div class="cal-badge ${isFull ? 'full' : 'open'}">${activeRes.length}/${cap}名</div>`;
+            cell.innerHTML += `<div class="cal-badge ${isFull ? 'full' : 'open'}">${activeRes.length}</div>`;
             cell.onclick = () => openParticipantsView(dateStr);
           }
         }
@@ -654,7 +657,7 @@
       const d = new Date(dateStr);
       const dow = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
       document.getElementById('pvDate').textContent = `${dateStr} (${dow})`;
-      document.getElementById('pvInfo').textContent = `${venue} / ${time}（${reservations.length} / ${cap}名）`;
+      document.getElementById('pvInfo').innerHTML = `<span class="pc-only-info">${venue} / ${time}（</span>${reservations.length}/${cap}名<span class="pc-only-info">）</span>`;
 
       const listEl = document.getElementById('participantsList');
       listEl.innerHTML = '';
