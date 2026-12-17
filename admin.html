@@ -136,7 +136,7 @@
 
     /* Summary grid */
     .summary-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 1rem;
     }
     .summary-box {
       background: white; border: 1px solid var(--border); border-radius: 10px;
@@ -317,12 +317,8 @@
             <div class="summary-val" id="sumMonthlySales">¥0</div>
           </div>
           <div class="summary-box">
-            <div class="summary-label">月間経費</div>
-            <div class="summary-val" id="sumMonthlyCost" style="color:var(--danger);">¥0</div>
-          </div>
-          <div class="summary-box">
-            <div class="summary-label">月間残高</div>
-            <div class="summary-val" id="sumMonthlyProfit" style="color:var(--success);">¥0</div>
+            <div class="summary-label">月間利用者数</div>
+            <div class="summary-val" id="sumMonthlyUsers" style="color:var(--success);">0名</div>
           </div>
         </div>
 
@@ -1076,7 +1072,7 @@
 
       for (let i = 0; i < firstDay; i++) grid.innerHTML += '<div class="cal-cell empty"></div>';
 
-      let totalSales = 0, totalCost = 0;
+      let totalSales = 0, totalUsers = 0;
 
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${y}/${('0' + (m + 1)).slice(-2)}/${('0' + day).slice(-2)}`;
@@ -1091,10 +1087,9 @@
           cell.classList.add('scheduled');
           if (sales.isConfirmed) {
             const sAmt = sales.a2 + sales.a3;
-            const net = sAmt - sales.cost;
             totalSales += sAmt;
-            totalCost += sales.cost;
-            cell.innerHTML += `<div class="cal-badge profit">¥${net.toLocaleString()}</div>`;
+            totalUsers += (sales.c2 + sales.c3 + sales.cFree);
+            cell.innerHTML += `<div class="cal-badge profit">¥${sAmt.toLocaleString()}</div>`;
           } else {
             cell.innerHTML += `<div class="cal-badge unconfirmed">未確定</div>`;
           }
@@ -1104,8 +1099,7 @@
       }
 
       document.getElementById('sumMonthlySales').textContent = `¥${totalSales.toLocaleString()}`;
-      document.getElementById('sumMonthlyCost').textContent = `¥${totalCost.toLocaleString()}`;
-      document.getElementById('sumMonthlyProfit').textContent = `¥${(totalSales - totalCost).toLocaleString()}`;
+      document.getElementById('sumMonthlyUsers').textContent = `${totalUsers.toLocaleString()}名`;
     }
 
     function openSalesModal(dateStr) {
