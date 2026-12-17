@@ -452,18 +452,8 @@
           <span style="width:85px; text-align:right; color:var(--muted);">0円</span>
         </div>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9rem; padding-top:0.6rem; border-top:1px dashed var(--border);">
-        <span style="font-weight:bold; font-size:0.9rem; color:var(--danger);">経費（会場費等）</span>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <input type="number" id="sCost" style="width:95px; text-align:right;" oninput="recalcSalesModal(false)">円
-        </div>
-      </div>
-      <div class="form-group">
-        <label>備考（メモ）</label>
-        <input type="text" id="sNote" placeholder="例: 会場費支払い済み など">
-      </div>
-      <div style="background:#F0FDFA; padding:0.8rem; border-radius:8px; display:flex; justify-content:space-between; font-weight:bold; margin-bottom:1rem;">
-        <span>当日残高（売上 − 経費）</span>
+      <div style="background:#F0FDFA; padding:0.8rem; border-radius:8px; display:flex; justify-content:space-between; font-weight:bold; margin-top:0.9rem; margin-bottom:1rem;">
+        <span>当日売上</span>
         <span id="sNetDisplay" style="color:var(--primary); font-size:1.1rem;">0円</span>
       </div>
       <button type="button" class="btn btn-primary" id="saveSalesBtn" onclick="submitSaveSales()">この内容で確定・保存する</button>
@@ -1109,14 +1099,12 @@
       if (authToken !== 'master') return;
       const d = getDailySales(dateStr);
       document.getElementById('salesModalDate').value = dateStr;
-      document.getElementById('salesModalDateLabel').textContent = dateStr + (d.isConfirmed ? '（確定済み）' : '（未確定・自動集計値）');
+      document.getElementById('salesModalDateLabel').textContent = dateStr + (d.isConfirmed ? '（確定済み）' : '');
       document.getElementById('s2hCount').value = d.c2;
       document.getElementById('s2hAmt').value = d.a2;
       document.getElementById('s3hCount').value = d.c3;
       document.getElementById('s3hAmt').value = d.a3;
       document.getElementById('sFreeCount').value = d.cFree;
-      document.getElementById('sCost').value = d.cost;
-      document.getElementById('sNote').value = d.note;
       recalcSalesModal(false);
       document.getElementById('salesModal').classList.remove('hidden');
     }
@@ -1128,8 +1116,7 @@
       }
       const a2 = Number(document.getElementById('s2hAmt').value) || 0;
       const a3 = Number(document.getElementById('s3hAmt').value) || 0;
-      const cost = Number(document.getElementById('sCost').value) || 0;
-      document.getElementById('sNetDisplay').textContent = `${(a2 + a3 - cost).toLocaleString()}円`;
+      document.getElementById('sNetDisplay').textContent = `${(a2 + a3).toLocaleString()}円`;
     }
 
     async function submitSaveSales() {
@@ -1141,8 +1128,8 @@
         '2〜3時間人数': Number(document.getElementById('s3hCount').value) || 0,
         '2〜3時間売上': Number(document.getElementById('s3hAmt').value) || 0,
         '無料体験人数': Number(document.getElementById('sFreeCount').value) || 0,
-        '経費': Number(document.getElementById('sCost').value) || 0,
-        '備考': document.getElementById('sNote').value || ''
+        '経費': 0,
+        '備考': ''
       };
 
       const btn = document.getElementById('saveSalesBtn');
