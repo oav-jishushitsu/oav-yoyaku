@@ -176,14 +176,14 @@
         const time = item['時間'] || '19:00~22:00';
         const noteHtml = item['備考'] ? `<br><small style="color:var(--text-muted);">${item['備考']}</small>` : '';
 
-        div.innerHTML = `<div><b>${displayDate} ${time}</b> ${extraText}${noteHtml}<br><small style="color:var(--text-muted);">場所：${venue}</small></div>`;
+        div.innerHTML = `<div><b>${displayDate} ${time}</b> ${extraText}${noteHtml}</div>`;
 
         if (!isDisabled) {
           div.onclick = () => {
             document.getElementById('selectedDate').value = submitDate;
             document.getElementById('selectedVenue').value = venue;
             document.getElementById('selectedTime').value = time;
-            document.getElementById('selectedDateText').innerHTML = `<b>${displayDate} ${time}</b><br><small>場所：${venue}</small>`;
+            document.getElementById('selectedDateText').innerHTML = `<b>${displayDate} ${time}</b>`;
             document.getElementById('submitBtn').disabled = false;
             scheduleList.classList.remove('open');
             accordionHeader.classList.remove('active');
