@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>予約の変更・キャンセル | OAV自習室</title>
+  <link rel="stylesheet" href="index.css">
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    .detail-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .detail-item { display: flex; margin-bottom: 0.65rem; font-size: 0.95rem; }
+    .detail-item:last-child { margin-bottom: 0; }
+    .detail-label { color: #64748B; width: 4.5rem; flex-shrink: 0; }
+    .detail-value { color: #0F172A; font-weight: bold; flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>予約の変更・キャンセル</h1>
+      <p>OAV自習室</p>
+    </header>
+    <div class="card">
+      <div id="loader" style="text-align:center; padding: 2rem;">情報を読み込み中...</div>
+      <div id="content" class="hidden">
+        <div class="detail-card">
+          <div class="detail-item"><div class="detail-label">生徒名</div><div class="detail-value" id="resStudent"></div></div>
+          <div class="detail-item"><div class="detail-label">会場</div><div class="detail-value" id="resVenue"></div></div>
+          <div class="detail-item"><div class="detail-label">日付</div><div class="detail-value" id="resDate"></div></div>
+          <div class="detail-item"><div class="detail-label">時間</div><div class="detail-value" id="resTime"></div></div>
+          <div class="detail-item"><div class="detail-label">プラン</div><div class="detail-value" id="resDuration"></div></div>
+        </div>
+
+        <div id="changePlanSection" style="margin-bottom: 1.5rem;">
+          <h3 style="font-size: 1rem; color: var(--primary); margin-bottom: 0.8rem;">プランの変更</h3>
+          <div class="radio-group" style="margin-bottom: 1rem;">
+            <div class="radio-card"><input type="radio" id="new_2h" name="newDuration" value="2時間まで"><label for="new_2h">2時間まで<br><small>500円</small></label></div>
+            <div class="radio-card"><input type="radio" id="new_3h" name="newDuration" value="2時間〜3時間"><label for="new_3h">2時間〜3時間<br><small>750円</small></label></div>
+          </div>
+          <button id="changeBtn" class="btn btn-primary">プランを変更する</button>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid #E2E8F0; margin: 1.5rem 0;">
+        <h3 style="font-size: 1rem; color: var(--danger); margin-bottom: 0.8rem;">予約のキャンセル</h3>
+        <button id="cancelBtn" class="btn btn-danger">この予約をキャンセルする</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="index.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const cancelId = params.get('id');
+
+    window.onload = async () => {
+      try {
+        if (LIFF_CONFIG.cancel && !LIFF_CONFIG.cancel.includes('ここに')) {
+          await liff.init({ liffId: LIFF_CONFIG.cancel });
+        }
+
+        if (!cancelId) {
+          document.getElementById('loader').innerText = '予約IDが指定されていません。';
+          return;
+        }
+
+        const res = await apiFetch('getReservationDetail', { cancelId: cancelId });
+        if (res.status === 'success') {
+          document.getElementById('resStudent').innerText = res.data.studentName + " さん";
+          document.getElementById('resVenue').innerText = res.data.venue;
+
+          const dateObj = new Date(res.data.date);
+          if (!isNaN(dateObj.getTime())) {
+            const days = ["日", "月", "火", "水", "木", "金", "土"];
+            document.getElementById('resDate').innerText = `${dateObj.getFullYear()}/${('0' + (dateObj.getMonth() + 1)).slice(-2)}/${('0' + dateObj.getDate()).slice(-2)}(${days[dateObj.getDay()]})`;
+          } else {
+            document.getElementById('resDate').innerText = res.data.date;
+          }
+
+          document.getElementById('resTime').innerText = res.data.time;
+          document.getElementById('resDuration').innerText = res.data.duration;
+
+          if (res.data.duration === '無料体験') {
+            document.getElementById('changePlanSection').classList.add('hidden');
+          } else {
+            document.getElementsByName('newDuration').forEach(r => {
+              if (r.value === res.data.duration) r.checked = true;
+            });
+          }
+
+          document.getElementById('loader').classList.add('hidden');
+          document.getElementById('content').classList.remove('hidden');
+        } else {
+          document.getElementById('loader').innerHTML = `<span style="color:var(--danger);">${res.message}</span>`;
+        }
+      } catch (err) {
+        document.getElementById('loader').innerHTML = `<span style="color:var(--danger);">エラーが発生しました: ${err.message}</span>`;
+      }
+    };
+
+    document.getElementById('changeBtn').onclick = async () => {
+      const selected = document.querySelector('input[name="newDuration"]:checked');
+      if (!selected) { alert('変更するプランを選択してください。'); return; }
+      const newDuration = selected.value;
+      if (newDuration === document.getElementById('resDuration').innerText) {
+        alert('現在のプランと同じです。');
+        return;
+      }
+
+      const btn = document.getElementById('changeBtn');
+      btn.disabled = true; btn.innerText = '変更中...';
+
+      const res = await apiFetch('updateDuration', { cancelId: cancelId, duration: newDuration });
+      if (res.status === 'success') {
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          liff.sendMessages([{ type: "text", text: "🔧 プラン変更" }])
+            .then(() => liff.closeWindow())
+            .catch(() => {
+              document.body.innerHTML = '<div class="container" style="text-align:center; padding-top:80px;"><div class="card"><h2>プランを変更しました</h2><p style="margin-top:1rem;">右上の×ボタンで画面を閉じてください。</p></div></div>';
+            });
+        } else {
+          document.body.innerHTML = '<div class="container" style="text-align:center; padding-top:80px;"><div class="card"><h2>プランを変更しました</h2></div></div>';
+        }
+      } else {
+        alert('エラー: ' + res.message);
+        btn.disabled = false; btn.innerText = 'プランを変更する';
+      }
+    };
+
+    document.getElementById('cancelBtn').onclick = async () => {
+      if (!confirm('本当にこの予約をキャンセルしますか？')) return;
+      const btn = document.getElementById('cancelBtn');
+      btn.disabled = true; btn.innerText = 'キャンセル処理中...';
+
+      const res = await apiFetch('cancel', { cancelId: cancelId });
+      if (res.status === 'success') {
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          liff.sendMessages([{ type: "text", text: "❌ 予約キャンセル" }])
+            .then(() => liff.closeWindow())
+            .catch(() => {
+              document.body.innerHTML = '<div class="container" style="text-align:center; padding-top:80px;"><div class="card"><h2>キャンセルが完了しました</h2><p style="margin-top:1rem;">右上の×ボタンで画面を閉じてください。</p></div></div>';
+            });
+        } else {
+          document.body.innerHTML = '<div class="container" style="text-align:center; padding-top:80px;"><div class="card"><h2>キャンセルが完了しました</h2></div></div>';
+        }
+      } else {
+        alert('エラー: ' + res.message);
+        btn.disabled = false; btn.innerText = 'この予約をキャンセルする';
+      }
+    };
+  </script>
+</body>
+</html>

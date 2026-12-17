@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>予約確認・キャンセル | OAV自習室</title>
+  <link rel="stylesheet" href="index.css">
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    .res-card { background: white; border: 1px solid #E2E8F0; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .res-venue { font-weight: bold; color: var(--primary); font-size: 0.9rem; margin-bottom: 0.25rem; }
+    .res-date { font-weight: bold; color: #0F172A; font-size: 1.15rem; margin-bottom: 0.25rem; }
+    .res-time { color: #475569; font-size: 0.95rem; margin-bottom: 0.5rem; }
+    .res-student { color: #64748B; font-size: 0.85rem; }
+    .btn-action-mini {
+      display: block; width: 100%; margin-top: 1rem; background: transparent;
+      color: var(--primary); border: 2px solid var(--primary); padding: 0.65rem;
+      border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.9rem;
+    }
+    .btn-action-mini:active { background: var(--primary); color: white; }
+    .no-data { text-align: center; padding: 3rem 1rem; color: #64748B; background: white; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>予約確認・キャンセル</h1>
+      <p>OAV自習室</p>
+    </header>
+    <div id="mainContent">
+      <div id="loader" style="text-align:center; padding: 3rem;">情報を読み込み中...</div>
+      <div id="reservationList"></div>
+    </div>
+  </div>
+  <script src="index.js"></script>
+  <script>
+    window.onload = async () => {
+      try {
+        await liff.init({ liffId: LIFF_CONFIG.check });
+        if (!liff.isLoggedIn()) { liff.login(); return; }
+        const profile = await liff.getProfile();
+        fetchUserReservations(profile.userId);
+      } catch (err) {
+        document.getElementById('loader').innerText = '初期化エラー: ' + err.message;
+      }
+    };
+
+    async function fetchUserReservations(lineUserId) {
+      const res = await apiFetch('getUserReservations', { lineUserId });
+      document.getElementById('loader').style.display = 'none';
+      const listEl = document.getElementById('reservationList');
+
+      if (res.status === 'success' && res.data.length > 0) {
+        res.data.forEach(item => {
+          const d = new Date(item.date);
+          const days = ["日", "月", "火", "水", "木", "金", "土"];
+          const displayDate = !isNaN(d.getTime()) ? `${d.getMonth() + 1}月${d.getDate()}日(${days[d.getDay()]})` : item.date;
+          const card = document.createElement('div');
+          card.className = 'res-card';
+          const cancelLink = `https://liff.line.me/${LIFF_CONFIG.cancel}?id=${item.cancelId}`;
+          card.innerHTML = `
+            <div class="res-venue">${item.venue}</div>
+            <div class="res-date">${displayDate}</div>
+            <div class="res-time">${item.time}</div>
+            <div class="res-student" style="margin-bottom:0.25rem;">プラン: <span style="font-weight:bold; color:#0F172A;">${item.duration || '-'}</span></div>
+            <div class="res-student">生徒名: ${item.studentName} さん</div>
+            <button class="btn-action-mini" onclick="window.location.href='${cancelLink}'">プラン変更・キャンセル</button>
+          `;
+          listEl.appendChild(card);
+        });
+      } else {
+        listEl.innerHTML = '<div class="no-data"><p>現在、ご予約はありません。</p></div>';
+      }
+    }
+  </script>
+</body>
+</html>

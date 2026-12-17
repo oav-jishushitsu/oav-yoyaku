@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>無料体験申込 | OAV自習室</title>
+  <link rel="stylesheet" href="index.css">
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>無料体験申込</h1>
+      <p>OAV自習室（中学生・高校生対象）</p>
+    </header>
+    <div class="card" id="form-card">
+      <form id="trial-form">
+        <div class="form-group">
+          <label>体験希望日</label>
+          <div class="accordion-header" id="accordion-header">
+            <span id="selected-date-text">タップして日程を選択してください</span>
+            <span class="arrow">▼</span>
+          </div>
+          <div id="scheduleLoader"></div>
+          <div class="accordion-content" id="accordion-content">
+            <div id="schedule-list"></div>
+          </div>
+          <input type="hidden" id="input-venue">
+          <input type="hidden" id="input-date" required>
+          <input type="hidden" id="input-time">
+        </div>
+
+        <div style="display:flex; gap:10px; margin-bottom:1.2rem;">
+          <div style="flex:1.8;">
+            <label style="display:block; font-weight:600; margin-bottom:0.45rem; font-size:0.9rem;">学校名</label>
+            <input type="text" name="school" required placeholder="例: ○○中学校 / ○○高校">
+          </div>
+          <div style="flex:1;">
+            <label style="display:block; font-weight:600; margin-bottom:0.45rem; font-size:0.9rem;">学年</label>
+            <select name="grade" required>
+              <option value="">選択</option>
+              <option value="中1">中1</option>
+              <option value="中2">中2</option>
+              <option value="中3">中3</option>
+              <option value="高1">高1</option>
+              <option value="高2">高2</option>
+              <option value="高3">高3</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-bottom:1.2rem;">
+          <div style="flex:1;">
+            <label style="display:block; font-weight:600; margin-bottom:0.45rem; font-size:0.9rem;">生徒名</label>
+            <input type="text" name="studentName" required placeholder="例: 山田 太郎">
+          </div>
+          <div style="flex:1;">
+            <label style="display:block; font-weight:600; margin-bottom:0.45rem; font-size:0.9rem;">保護者名</label>
+            <input type="text" name="parentName" required placeholder="例: 山田 花子">
+          </div>
+        </div>
+
+        <div class="form-group"><label>電話番号</label><input type="tel" name="phone" required placeholder="例: 09012345678"></div>
+        <div class="form-group"><label>メールアドレス</label><input type="email" name="email" required placeholder="sample@example.com"></div>
+        <div class="form-group"><label>その他備考欄（質問等）</label><textarea name="message" rows="3" placeholder="学習上の悩みや、当日聞きたいことなどあればご自由にご記入ください。"></textarea></div>
+
+        <button type="submit" class="btn btn-primary" id="submit-btn">この内容で申し込む</button>
+      </form>
+    </div>
+
+    <div class="card hidden" id="success-card" style="text-align:center; padding:3rem 1.5rem;">
+      <h2 style="color:var(--primary);">申込完了</h2>
+      <p style="margin-top:1rem;">無料体験のお申し込みありがとうございます。<br><br>ご登録のメールアドレスへ受付内容をお送りいたしました。<br>当日はどうぞよろしくお願いいたします。</p>
+    </div>
+  </div>
+
+  <script src="index.js"></script>
+  <script>
+    let scheduleData = [];
+    let lineUserId = "";
+    const accordionHeader = document.getElementById('accordion-header');
+    const scheduleList = document.getElementById('schedule-list');
+    const content = document.getElementById('accordion-content');
+
+    accordionHeader.onclick = () => {
+      accordionHeader.classList.toggle('active');
+      content.classList.toggle('open');
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (LIFF_CONFIG.trial && !LIFF_CONFIG.trial.includes('ここに')) {
+        try {
+          await liff.init({ liffId: LIFF_CONFIG.trial });
+          if (liff.isLoggedIn()) {
+            const p = await liff.getProfile();
+            lineUserId = p.userId;
+          }
+        } catch (e) { console.log('LIFF init skipped', e); }
+      }
+
+      const cached = localStorage.getItem('oavScheduleCache');
+      if (cached) {
+        try {
+          scheduleData = JSON.parse(cached);
+          renderSchedule();
+        } catch (e) {}
+      }
+
+      if (scheduleData.length === 0) showLoader('scheduleLoader');
+
+      const res = await apiFetch('getSchedule');
+      hideLoader('scheduleLoader');
+      if (res.status === 'success') {
+        scheduleData = res.data;
+        localStorage.setItem('oavScheduleCache', JSON.stringify(scheduleData));
+        renderSchedule();
+      }
+    });
+
+    function renderSchedule() {
+      scheduleList.innerHTML = '';
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const limit = new Date(); limit.setDate(today.getDate() + 14);
+
+      const filtered = scheduleData.filter(item => {
+        const dateStr = String(item['日付']).split('T')[0].replace(/-/g, '/');
+        const d = new Date(dateStr);
+        return !isNaN(d) && d >= today && d <= limit;
+      });
+
+      if (filtered.length === 0) {
+        scheduleList.innerHTML = '<p style="text-align:center; padding:1rem; color:var(--text-muted);">予約可能な日程がありません。</p>';
+        return;
+      }
+
+      filtered.forEach(item => {
+        const isOff = item['休み'] === '休み';
+        const dateStr = String(item['日付']).split('T')[0].replace(/-/g, '/');
+        const d = new Date(dateStr);
+        const day = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+        const displayDate = `${d.getMonth() + 1}/${d.getDate()}(${day})`;
+        const submitDate = `${d.getFullYear()}/${('0' + (d.getMonth() + 1)).slice(-2)}/${('0' + d.getDate()).slice(-2)}`;
+        const isToday = d.getTime() === today.getTime();
+        const isDisabled = isOff || isToday;
+
+        const venue = item['会場名'] || 'OAV自習室';
+        const time = item['時間'] || '19:00~22:00';
+
+        let extraText = '';
+        if (isOff) extraText = '<small style="color:red; font-weight:bold;">(休み)</small>';
+        else if (isToday) extraText = '<br><small style="color:#D97706;">(当日予約不可・直接ご連絡ください)</small>';
+
+        const div = document.createElement('div');
+        div.className = `schedule-item ${isDisabled ? 'disabled' : 'selectable'}`;
+        div.innerHTML = `<div><b>${displayDate} ${time}</b> ${extraText}<br><small style="color:var(--text-muted);">場所：${venue}</small></div>`;
+
+        if (!isDisabled) {
+          div.onclick = () => {
+            document.getElementById('input-date').value = submitDate;
+            document.getElementById('input-venue').value = venue;
+            document.getElementById('input-time').value = time;
+            document.getElementById('selected-date-text').innerHTML = `<b>${displayDate} ${time}</b><br><small>場所：${venue}</small>`;
+            content.classList.remove('open');
+            accordionHeader.classList.remove('active');
+          };
+        } else {
+          div.style.opacity = "0.5";
+          div.style.cursor = "not-allowed";
+        }
+        scheduleList.appendChild(div);
+      });
+    }
+
+    document.getElementById('trial-form').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!document.getElementById('input-date').value) {
+        alert("体験希望日を選択してください");
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.innerText = "送信中...";
+
+      const res = await apiFetch('reserve', {
+        venue: document.getElementById('input-venue').value,
+        studentName: document.querySelector('input[name="studentName"]').value,
+        parentName: document.querySelector('input[name="parentName"]').value,
+        school: document.querySelector('input[name="school"]').value,
+        phone: document.querySelector('input[name="phone"]').value,
+        email: document.querySelector('input[name="email"]').value,
+        grade: document.querySelector('select[name="grade"]').value,
+        message: document.querySelector('textarea[name="message"]').value,
+        duration: "無料体験",
+        date: document.getElementById('input-date').value,
+        time: document.getElementById('input-time').value,
+        lineUserId: lineUserId,
+        applicationType: "体験"
+      });
+
+      if (res.status === 'success') {
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          liff.sendMessages([{ type: "text", text: "📅 予約登録" }])
+            .then(() => liff.closeWindow())
+            .catch(() => showSuccess());
+        } else {
+          showSuccess();
+        }
+      } else {
+        alert(res.message || "申し込みに失敗しました。");
+        btn.disabled = false;
+        btn.innerText = "この内容で申し込む";
+      }
+    };
+
+    function showSuccess() {
+      document.getElementById('form-card').classList.add('hidden');
+      document.getElementById('success-card').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }
+  </script>
+</body>
+</html>

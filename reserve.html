@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OAV自習室 予約フォーム</title>
+  <link rel="stylesheet" href="index.css">
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>OAV自習室 予約フォーム</h1>
+      <p>中学生・高校生向け 自習室予約</p>
+    </header>
+    <div class="card">
+      <form id="reservationForm">
+        <div class="form-group">
+          <label>予約日を選択</label>
+          <div id="accordionHeader" class="accordion-header">
+            <div id="selectedDateText" style="line-height: 1.4; flex: 1;">タップして日程を選択してください</div>
+            <span class="arrow">▼</span>
+          </div>
+          <div id="scheduleLoader"></div>
+          <div id="scheduleList" class="schedule-list accordion-content"></div>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:1;"><label>生徒名</label><input type="text" id="studentName" required placeholder="例: 山田 太郎"></div>
+          <div class="form-group" style="flex:1;"><label>保護者名</label><input type="text" id="parentName" required placeholder="例: 山田 花子"></div>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:1;">
+            <label>学年</label>
+            <select id="grade" required>
+              <option value="">選択</option>
+              <option value="中1">中1</option>
+              <option value="中2">中2</option>
+              <option value="中3">中3</option>
+              <option value="高1">高1</option>
+              <option value="高2">高2</option>
+              <option value="高3">高3</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:1.5;"><label>電話番号</label><input type="tel" id="phone" required placeholder="09012345678"></div>
+        </div>
+
+        <div class="form-group" id="usageGroup">
+          <label>利用プラン</label>
+          <div class="radio-group">
+            <div class="radio-card">
+              <input type="radio" id="plan_2h" name="duration" value="2時間まで" checked>
+              <label for="plan_2h">2時間まで<br><small>500円</small></label>
+            </div>
+            <div class="radio-card">
+              <input type="radio" id="plan_3h" name="duration" value="2時間〜3時間">
+              <label for="plan_3h">2時間〜3時間<br><small>750円</small></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.2rem; margin-bottom: 1.2rem; padding: 0.8rem 1rem; background: #F0FDFA; border-radius: 8px;">
+          <label style="margin-bottom: 0; color: var(--primary);">利用料金</label>
+          <div id="totalPriceDisplay" style="font-weight: bold; font-size: 1.25rem; color: var(--primary);">500円</div>
+        </div>
+
+        <input type="hidden" id="selectedDate">
+        <input type="hidden" id="selectedVenue">
+        <input type="hidden" id="selectedTime">
+
+        <button type="submit" class="btn btn-primary" id="submitBtn" disabled>予約を確定する</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="index.js"></script>
+  <script>
+    let lineUserId = "";
+    let scheduleData = [];
+
+    function updateFeeDisplay() {
+      const duration = document.querySelector('input[name="duration"]:checked');
+      const feeDisplay = document.getElementById('totalPriceDisplay');
+      if (duration) {
+        const price = PLAN_PRICES[duration.value] || 500;
+        feeDisplay.innerText = `${price.toLocaleString()}円`;
+      }
+    }
+
+    const accordionHeader = document.getElementById('accordionHeader');
+    const scheduleList = document.getElementById('scheduleList');
+    accordionHeader.onclick = () => {
+      scheduleList.classList.toggle('open');
+      accordionHeader.classList.toggle('active');
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      loadSavedUserInfo();
+
+      document.querySelectorAll('input[name="duration"]').forEach(radio => {
+        radio.addEventListener('change', updateFeeDisplay);
+      });
+
+      if (LIFF_CONFIG.reserve && !LIFF_CONFIG.reserve.includes('ここに')) {
+        liff.init({ liffId: LIFF_CONFIG.reserve }).then(() => {
+          if (liff.isLoggedIn()) {
+            liff.getProfile().then(p => { lineUserId = p.userId; });
+          } else {
+            liff.login();
+          }
+        }).catch(err => console.log('LIFF init skipped:', err));
+      }
+
+      const cachedSchedule = localStorage.getItem('oavScheduleCache');
+      if (cachedSchedule) {
+        try {
+          scheduleData = JSON.parse(cachedSchedule);
+          renderSchedule();
+        } catch (e) {}
+      }
+
+      if (scheduleData.length === 0) showLoader('scheduleLoader');
+
+      const res = await apiFetch('getSchedule');
+      hideLoader('scheduleLoader');
+      if (res.status === 'success') {
+        scheduleData = res.data;
+        localStorage.setItem('oavScheduleCache', JSON.stringify(scheduleData));
+        renderSchedule();
+      }
+    });
+
+    function renderSchedule() {
+      scheduleList.innerHTML = '';
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const limit = new Date(); limit.setDate(today.getDate() + 14); // 14日後まで予約可
+
+      const filtered = scheduleData.filter(item => {
+        const dateStr = String(item['日付']).split('T')[0].replace(/-/g, '/');
+        const d = new Date(dateStr);
+        return !isNaN(d) && d >= today && d <= limit;
+      });
+
+      if (filtered.length === 0) {
+        scheduleList.innerHTML = '<p style="text-align:center; padding:1rem; color:var(--text-muted);">現在、予約可能な日程がありません。</p>';
+        return;
+      }
+
+      filtered.forEach(item => {
+        const isOff = item['休み'] === '休み';
+        const capacity = Number(item['定員数'] || 0);
+        const currentCount = Number(item['予約数'] || 0);
+        const remaining = capacity - currentCount;
+        const isFull = Boolean(item['満席']) || (capacity > 0 && remaining <= 0);
+
+        const dateStr = String(item['日付']).split('T')[0].replace(/-/g, '/');
+        const d = new Date(dateStr);
+        const day = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+        const displayDate = `${d.getMonth() + 1}/${d.getDate()}(${day})`;
+        const submitDate = `${d.getFullYear()}/${('0' + (d.getMonth() + 1)).slice(-2)}/${('0' + d.getDate()).slice(-2)}`;
+
+        const isToday = d.getTime() === today.getTime();
+        const isDisabled = isOff || isFull || isToday;
+
+        const div = document.createElement('div');
+        div.className = `schedule-item ${isDisabled ? 'disabled' : 'selectable'}`;
+
+        let extraText = '';
+        if (isOff) extraText = '<small style="color:red; font-weight:bold;">(休み)</small>';
+        else if (isFull) extraText = '<small style="color:red; font-weight:bold;">(満席)</small>';
+        else if (isToday) extraText = '<br><small style="color:#D97706;">(当日予約不可・直接ご連絡ください)</small>';
+        else if (capacity > 0 && remaining <= 5) extraText = `<small style="color:#EA580C; font-weight:bold;">(残り${remaining}席)</small>`;
+
+        const venue = item['会場名'] || 'OAV自習室';
+        const time = item['時間'] || '19:00~22:00';
+        const noteHtml = item['備考'] ? `<br><small style="color:var(--text-muted);">${item['備考']}</small>` : '';
+
+        div.innerHTML = `<div><b>${displayDate} ${time}</b> ${extraText}${noteHtml}<br><small style="color:var(--text-muted);">場所：${venue}</small></div>`;
+
+        if (!isDisabled) {
+          div.onclick = () => {
+            document.getElementById('selectedDate').value = submitDate;
+            document.getElementById('selectedVenue').value = venue;
+            document.getElementById('selectedTime').value = time;
+            document.getElementById('selectedDateText').innerHTML = `<b>${displayDate} ${time}</b><br><small>場所：${venue}</small>`;
+            document.getElementById('submitBtn').disabled = false;
+            scheduleList.classList.remove('open');
+            accordionHeader.classList.remove('active');
+          };
+        } else {
+          div.style.opacity = "0.5";
+          div.style.cursor = "not-allowed";
+        }
+        scheduleList.appendChild(div);
+      });
+    }
+
+    document.getElementById('reservationForm').onsubmit = async (e) => {
+      e.preventDefault();
+      saveUserInfo();
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerText = "送信中...";
+
+      const durationVal = document.querySelector('input[name="duration"]:checked').value;
+
+      const res = await apiFetch('reserve', {
+        venue: document.getElementById('selectedVenue').value,
+        studentName: document.getElementById('studentName').value,
+        parentName: document.getElementById('parentName').value,
+        grade: document.getElementById('grade').value,
+        phone: document.getElementById('phone').value,
+        duration: durationVal,
+        date: document.getElementById('selectedDate').value,
+        time: document.getElementById('selectedTime').value,
+        lineUserId: lineUserId
+      });
+
+      if (res.status === 'success') {
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          liff.sendMessages([{ type: "text", text: "📅 予約登録" }])
+            .then(() => liff.closeWindow())
+            .catch(() => {
+              document.body.innerHTML = '<div class="container" style="text-align:center;padding-top:80px;"><div class="card"><h2>予約が完了しました</h2><p style="margin-top:1rem;">右上の×ボタンで画面を閉じてください。</p></div></div>';
+            });
+        } else {
+          document.body.innerHTML = '<div class="container" style="text-align:center;padding-top:80px;"><div class="card"><h2>予約が完了しました</h2><p style="margin-top:1rem;">ご予約ありがとうございます。</p></div></div>';
+        }
+      } else {
+        alert(res.message || "予約に失敗しました。");
+        btn.disabled = false;
+        btn.innerText = "予約を確定する";
+      }
+    };
+
+    function saveUserInfo() {
+      localStorage.setItem('oav_studentName', document.getElementById('studentName').value);
+      localStorage.setItem('oav_parentName', document.getElementById('parentName').value);
+      localStorage.setItem('oav_grade', document.getElementById('grade').value);
+      localStorage.setItem('oav_phone', document.getElementById('phone').value);
+    }
+    function loadSavedUserInfo() {
+      if (localStorage.getItem('oav_studentName')) document.getElementById('studentName').value = localStorage.getItem('oav_studentName');
+      if (localStorage.getItem('oav_parentName')) document.getElementById('parentName').value = localStorage.getItem('oav_parentName');
+      if (localStorage.getItem('oav_grade')) document.getElementById('grade').value = localStorage.getItem('oav_grade');
+      if (localStorage.getItem('oav_phone')) document.getElementById('phone').value = localStorage.getItem('oav_phone');
+    }
+  </script>
+</body>
+</html>
