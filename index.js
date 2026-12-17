@@ -8,10 +8,10 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwsQtUQBDn1w3GHamhA83bh
 
 // 2. LINE Developersで作成した各LIFF ID（使う分だけ設定してください）
 const LIFF_CONFIG = {
-  reserve: 'ここに予約フォームのLIFF_IDを貼り付け',
-  trial: 'ここに無料体験フォームのLIFF_IDを貼り付け',
-  check: 'ここに予約確認画面のLIFF_IDを貼り付け',
-  cancel: 'ここにプラン変更・キャンセル画面のLIFF_IDを貼り付け'
+  reserve: '2013253092-Ki3xpPru',
+  trial: '2013253092-5kWIREgh',
+  check: '2013253092-vqARY4m3',
+  cancel: '2013253092-oRW7QL3f'
 };
 
 // プラン料金マスタ
