@@ -25,7 +25,6 @@
       <div id="content" class="hidden">
         <div class="detail-card">
           <div class="detail-item"><div class="detail-label">生徒名</div><div class="detail-value" id="resStudent"></div></div>
-          <div class="detail-item"><div class="detail-label">会場</div><div class="detail-value" id="resVenue"></div></div>
           <div class="detail-item"><div class="detail-label">日付</div><div class="detail-value" id="resDate"></div></div>
           <div class="detail-item"><div class="detail-label">時間</div><div class="detail-value" id="resTime"></div></div>
           <div class="detail-item"><div class="detail-label">プラン</div><div class="detail-value" id="resDuration"></div></div>
@@ -66,7 +65,6 @@
         const res = await apiFetch('getReservationDetail', { cancelId: cancelId });
         if (res.status === 'success') {
           document.getElementById('resStudent').innerText = res.data.studentName + " さん";
-          document.getElementById('resVenue').innerText = res.data.venue;
 
           const dateObj = new Date(res.data.date);
           if (!isNaN(dateObj.getTime())) {
