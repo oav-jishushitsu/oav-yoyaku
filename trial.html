@@ -120,7 +120,7 @@
     function renderSchedule() {
       scheduleList.innerHTML = '';
       const today = new Date(); today.setHours(0, 0, 0, 0);
-      const limit = new Date(); limit.setDate(today.getDate() + 14);
+      const limit = new Date(); limit.setDate(today.getDate() + 30); // 30日後まで予約可
 
       const filtered = scheduleData.filter(item => {
         const dateStr = String(item['日付']).split('T')[0].replace(/-/g, '/');
