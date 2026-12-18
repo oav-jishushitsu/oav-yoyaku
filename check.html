@@ -7,15 +7,72 @@
   <link rel="stylesheet" href="index.css">
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
-    .res-card { background: white; border: 1px solid #E2E8F0; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-    .res-venue { font-weight: bold; color: var(--primary); font-size: 0.9rem; margin-bottom: 0.25rem; }
-    .res-date { font-weight: bold; color: #0F172A; font-size: 1.15rem; margin-bottom: 0.25rem; }
-    .res-time { color: #475569; font-size: 0.95rem; margin-bottom: 0.5rem; }
-    .res-student { color: #64748B; font-size: 0.85rem; }
+    .res-card {
+      background: white;
+      border: 1px solid #E2E8F0;
+      border-top: 4px solid var(--primary);
+      border-radius: 14px;
+      padding: 1.2rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+    .res-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      padding-bottom: 0.85rem;
+      margin-bottom: 0.85rem;
+      border-bottom: 1px solid #E2E8F0;
+      flex-wrap: wrap;
+    }
+    .res-date {
+      font-weight: 800;
+      color: #0F172A;
+      font-size: 1.25rem;
+      letter-spacing: 0.02em;
+    }
+    .res-time {
+      font-weight: 800;
+      color: #0F172A;
+      font-size: 1.25rem;
+      letter-spacing: 0.02em;
+    }
+    .res-details {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      margin-bottom: 1.1rem;
+    }
+    .res-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+    }
+    .res-label {
+      color: #64748B;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .res-val {
+      color: #0F172A;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    .plan-pill {
+      background: #F1F5F9;
+      color: #0F172A;
+      padding: 0.2rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
     .btn-action-mini {
-      display: block; width: 100%; margin-top: 1rem; background: transparent;
-      color: var(--primary); border: 2px solid var(--primary); padding: 0.65rem;
-      border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.9rem;
+      display: block; width: 100%; background: #F0FDFA;
+      color: var(--primary); border: 2px solid var(--primary); padding: 0.75rem;
+      border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 0.95rem;
+      transition: background 0.15s, color 0.15s;
     }
     .btn-action-mini:active { background: var(--primary); color: white; }
     .no-data { text-align: center; padding: 3rem 1rem; color: #64748B; background: white; border-radius: 12px; }
@@ -59,11 +116,20 @@
           card.className = 'res-card';
           const cancelLink = `https://liff.line.me/${LIFF_CONFIG.cancel}?id=${item.cancelId}`;
           card.innerHTML = `
-            <div class="res-venue">${item.venue}</div>
-            <div class="res-date">${displayDate}</div>
-            <div class="res-time">${item.time}</div>
-            <div class="res-student" style="margin-bottom:0.25rem;">プラン: <span style="font-weight:bold; color:#0F172A;">${item.duration || '-'}</span></div>
-            <div class="res-student">生徒名: ${item.studentName} さん</div>
+            <div class="res-head">
+              <div class="res-date">${displayDate}</div>
+              <div class="res-time">${item.time}</div>
+            </div>
+            <div class="res-details">
+              <div class="res-row">
+                <span class="res-label">プラン</span>
+                <span class="plan-pill">${item.duration || '-'}</span>
+              </div>
+              <div class="res-row">
+                <span class="res-label">生徒名</span>
+                <span class="res-val">${item.studentName} さん</span>
+              </div>
+            </div>
             <button class="btn-action-mini" onclick="window.location.href='${cancelLink}'">プラン変更・キャンセル</button>
           `;
           listEl.appendChild(card);
